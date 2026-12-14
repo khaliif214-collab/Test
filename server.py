@@ -1,8 +1,5 @@
-from http.server import BaseHTTPRequestHandler, HTTPServer
-from urllib.request import Request, urlopen
-from urllib.error import HTTPError
 
-UPSTREAM = "https://www.w3schools.com/html/mov_bbb.mp4"
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 class Handler(BaseHTTPRequestHandler):
 
@@ -12,25 +9,50 @@ class Handler(BaseHTTPRequestHandler):
             self.path = "/index.html"
 
         if self.path == "/index.html":
-            with open("index.html", "rb") as f:
-                content = f.read()
+            try:
+                with open("index.html", "rb") as f:
+                    content = f.read()
 
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html")
-            self.send_header("Content-Length", str(len(content)))
-            self.end_headers()
-            self.wfile.write(content)
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html")
+                self.send_header("Content-Length", str(len(content)))
+                self.end_headers()
+                self.wfile.write(content)
+            except FileNotFoundError:
+                self.send_error(404, "index.html not found")
             return
 
         if self.path == "/embed/123":
+
             content = b"""
             <!DOCTYPE html>
             <html>
+            <head>
+                <meta name="viewport" content="width=device-width, initial-scale=1">
+                <style>
+                    html, body {
+                        margin: 0;
+                        padding: 0;
+                        width: 100%;
+                        height: 100%;
+                        background: black;
+                    }
+
+                    iframe {
+                        width: 100%;
+                        height: 100%;
+                        border: none;
+                    }
+                </style>
+            </head>
             <body>
-                <h2>My Embedded Video</h2>
-                <video width="100%" controls playsinline>
-                    <source src="/proxy/video" type="video/mp4">
-                </video>
+
+                <iframe
+                    src="https://streamable.com/e/0p114r"
+                    allowfullscreen
+                    allow="autoplay; fullscreen">
+                </iframe>
+
             </body>
             </html>
             """
@@ -40,46 +62,6 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(content)))
             self.end_headers()
             self.wfile.write(content)
-            return
-
-        if self.path == "/proxy/video":
-            headers = {"User-Agent": "Mozilla/5.0"}
-
-            browser_range = self.headers.get("Range")
-            if browser_range:
-                headers["Range"] = browser_range
-
-            request = Request(UPSTREAM, headers=headers)
-
-            try:
-                response = urlopen(request, timeout=30)
-            except HTTPError as error:
-                response = error
-
-            self.send_response(response.status)
-
-            for header in [
-                "Content-Type",
-                "Content-Length",
-                "Content-Range",
-                "Accept-Ranges"
-            ]:
-                value = response.headers.get(header)
-                if value:
-                    self.send_header(header, value)
-
-            self.end_headers()
-
-            try:
-                while True:
-                    chunk = response.read(65536)
-                    if not chunk:
-                        break
-                    self.wfile.write(chunk)
-            except (BrokenPipeError, ConnectionResetError):
-                pass
-            finally:
-                response.close()
             return
 
         self.send_error(404)
